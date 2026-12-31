@@ -1,0 +1,32 @@
+# Secrets & local configs
+.env
+*.env
+!*.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+*.db
+*.sqlite
+*.sqlite3
+
+# Build outputs & binaries
+*.apk
+*.aab
+latest.json
+backend/venv/
+backend/data/
+backend/releases/
+backend/__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Android / Gradle
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+*.iml
+.DS_Store
+Thumbs.db
