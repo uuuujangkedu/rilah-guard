@@ -2,6 +2,7 @@ package com.rilah.guard.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Security
@@ -43,7 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rilah.guard.data.OverviewData
@@ -207,6 +211,12 @@ fun OverviewScreen(
 
             item {
                 MetricsGrid(ov)
+            }
+
+            if (ov.domains.isNotEmpty()) {
+                item {
+                    DomainsCard(ov)
+                }
             }
 
             item {
@@ -377,6 +387,91 @@ private fun StatTile(modifier: Modifier, label: String, value: String, sub: Stri
             Text(label, style = MaterialTheme.typography.labelSmall, color = TextMuted)
             Text(value, style = MonoStyle.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium, color = TextPrimary))
             Text(sub, style = MonoStyle.copy(fontSize = 11.sp, color = TextSecondary))
+        }
+    }
+}
+
+@Composable
+private fun DomainsCard(ov: OverviewData) {
+    val uriHandler = LocalUriHandler.current
+    val okCount = ov.domains.count { it.ok }
+
+    Surface(
+        color = InkCard,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, InkHairline),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Domain & Website VPS", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                Text(
+                    "$okCount/${ov.domains.size} aktif",
+                    style = MonoStyle.copy(fontSize = 12.sp, color = if (okCount == ov.domains.size) StatusSafe else StatusWarn)
+                )
+            }
+
+            ov.domains.forEachIndexed { idx, d ->
+                if (idx > 0) HorizontalDivider(color = InkHairline)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            runCatching { uriHandler.openUri("https://${d.domain}") }
+                        }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (d.ok) StatusSafe else StatusCrit)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                d.domain,
+                                style = MonoStyle.copy(fontSize = 13.sp, color = TextPrimary),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                d.target,
+                                style = MonoStyle.copy(fontSize = 11.sp, color = TextMuted),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            if (d.statusCode > 0) "${d.statusCode}" else "ERR",
+                            style = MonoStyle.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (d.ok) StatusSafe else StatusCrit
+                            )
+                        )
+                        Icon(
+                            Icons.AutoMirrored.Outlined.OpenInNew,
+                            contentDescription = "Buka ${d.domain}",
+                            tint = TextMuted,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }

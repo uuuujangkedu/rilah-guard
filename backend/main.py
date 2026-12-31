@@ -86,7 +86,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Rilah Guard Security Agent API",
-    version="1.0.1",
+    version="1.0.3",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -120,7 +120,7 @@ class ChatRequest(BaseModel):
 
 @app.get("/health")
 async def health() -> Dict[str, str]:
-    return {"status": "ok", "version": "1.0.1"}
+    return {"status": "ok", "version": "1.0.3"}
 
 
 @app.get("/api/v1/overview", dependencies=[Depends(require_auth)])

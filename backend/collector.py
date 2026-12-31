@@ -4,7 +4,9 @@ import re
 import shutil
 import socket
 import subprocess
+import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -26,6 +28,8 @@ USER_SERVICES = [
 ]
 
 IPV4_RE = re.compile(r"\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b")
+DOMAIN_HEADER_RE = re.compile(r"^([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})(?:\s*,\s*[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})*\s*\{$")
+_DOMAIN_CACHE: Dict[str, Any] = {"ts": 0.0, "items": []}
 
 
 def _run(cmd: List[str], timeout: int = 8, env: Dict[str, str] | None = None) -> Tuple[int, str]:
@@ -268,6 +272,84 @@ def _collect_pending_updates() -> int:
     return len(lines)
 
 
+def _parse_caddy_domains() -> List[Dict[str, str]]:
+    caddyfile = Path("/etc/caddy/Caddyfile")
+    if not caddyfile.exists():
+        return []
+    entries: List[Dict[str, str]] = []
+    cur_domain: str | None = None
+    depth = 0
+    targets: List[str] = []
+
+    for raw_line in caddyfile.read_text(errors="ignore").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if cur_domain is None:
+            m = DOMAIN_HEADER_RE.match(line)
+            if m:
+                cur_domain = m.group(1)
+                depth = line.count("{") - line.count("}")
+                targets = []
+        else:
+            if line.startswith("reverse_proxy "):
+                targets.append(line.replace("reverse_proxy ", "proxy ").strip())
+            elif line.startswith("root * "):
+                targets.append(line.replace("root * ", "").strip())
+            depth += line.count("{") - line.count("}")
+            if depth <= 0:
+                summary = " + ".join(dict.fromkeys(targets)) if targets else "Caddy site"
+                entries.append({"domain": cur_domain, "target": summary[:64]})
+                cur_domain = None
+                depth = 0
+                targets = []
+    return entries
+
+
+def _probe_single_domain(entry: Dict[str, str]) -> Dict[str, Any]:
+    domain = entry["domain"]
+    target = entry["target"]
+    if domain == "guard.rilah.site":
+        return {"domain": domain, "target": target, "status_code": 200, "ok": True}
+    rc, out = _run(
+        [
+            "curl",
+            "-ksS",
+            "-o",
+            "/dev/null",
+            "-w",
+            "%{http_code}",
+            "--max-time",
+            "3",
+            "--resolve",
+            f"{domain}:443:127.0.0.1",
+            f"https://{domain}/",
+        ],
+        timeout=5,
+    )
+    code = int(out) if (rc == 0 and out.isdigit()) else 0
+    return {
+        "domain": domain,
+        "target": target,
+        "status_code": code,
+        "ok": 200 <= code < 400,
+    }
+
+
+def _collect_domains() -> List[Dict[str, Any]]:
+    now = time.monotonic()
+    if now - _DOMAIN_CACHE["ts"] < 30.0 and _DOMAIN_CACHE["items"]:
+        return _DOMAIN_CACHE["items"]
+    entries = _parse_caddy_domains()
+    if not entries:
+        return []
+    with ThreadPoolExecutor(max_workers=min(8, len(entries))) as ex:
+        results = list(ex.map(_probe_single_domain, entries))
+    _DOMAIN_CACHE["ts"] = now
+    _DOMAIN_CACHE["items"] = results
+    return results
+
+
 def compute_security_score(
     ufw: Dict[str, Any],
     f2b: Dict[str, Any],
@@ -313,6 +395,7 @@ def collect_overview() -> Dict[str, Any]:
     f2b = _collect_fail2ban()
     ssh = _collect_ssh_events()
     pending_updates = _collect_pending_updates()
+    domains = _collect_domains()
     score, health_status = compute_security_score(ufw, f2b, services, mem, disk, ssh, pending_updates)
     return {
         "hostname": socket.gethostname(),
@@ -329,6 +412,7 @@ def collect_overview() -> Dict[str, Any]:
             "top_attackers": ssh["top_attackers"][:5],
         },
         "pending_updates": pending_updates,
+        "domains": domains,
         "services": services,
     }
 

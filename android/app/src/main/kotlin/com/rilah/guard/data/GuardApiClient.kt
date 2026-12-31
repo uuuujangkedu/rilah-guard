@@ -97,6 +97,7 @@ class GuardApiClient {
             userServices = services.optJSONArray("user").toServiceList(),
             pm2Processes = services.optJSONArray("pm2").toPm2List(),
             dockerContainers = services.optJSONArray("docker").toDockerList(),
+            domains = j.optJSONArray("domains").toDomainList(),
             aiSummary = AiSummary(
                 provider = ai.optString("provider", "openai_compatible"),
                 model = ai.optString("model", "-"),
@@ -355,6 +356,19 @@ class GuardApiClient {
                 name = o.optString("name", ""),
                 status = o.optString("status", ""),
                 image = o.optString("image", "")
+            )
+        }
+    }
+
+    private fun JSONArray?.toDomainList(): List<DomainItem> {
+        if (this == null) return emptyList()
+        return List(length()) { idx ->
+            val o = getJSONObject(idx)
+            DomainItem(
+                domain = o.optString("domain", ""),
+                target = o.optString("target", ""),
+                statusCode = o.optInt("status_code", 0),
+                ok = o.optBoolean("ok", false)
             )
         }
     }

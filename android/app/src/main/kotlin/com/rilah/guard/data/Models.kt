@@ -20,6 +20,13 @@ data class DockerContainer(
     val image: String
 )
 
+data class DomainItem(
+    val domain: String,
+    val target: String,
+    val statusCode: Int,
+    val ok: Boolean
+)
+
 data class AttackerIp(
     val ip: String,
     val attempts: Int
@@ -61,6 +68,7 @@ data class OverviewData(
     val userServices: List<ServiceStatus>,
     val pm2Processes: List<Pm2Process>,
     val dockerContainers: List<DockerContainer>,
+    val domains: List<DomainItem>,
     val aiSummary: AiSummary,
     val latestScan: ScanRecord?,
     val allowedServices: List<String>
