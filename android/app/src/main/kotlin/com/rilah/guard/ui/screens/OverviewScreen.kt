@@ -143,8 +143,15 @@ fun OverviewScreen(
             ) {
                 Column {
                     Text("Rilah Guard", style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
+                    val subtitle = buildString {
+                        append(state.overview?.vpsLabel ?: state.serverUrl)
+                        if (state.lastSyncedLabel.isNotBlank()) {
+                            append(" · ")
+                            append(state.lastSyncedLabel)
+                        }
+                    }
                     Text(
-                        state.overview?.vpsLabel ?: state.serverUrl,
+                        subtitle,
                         style = MonoStyle.copy(fontSize = 12.sp, color = TextMuted)
                     )
                 }

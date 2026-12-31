@@ -25,8 +25,9 @@ data class GuardUiState(
     val serverUrl: String = SecurePrefs.DEFAULT_SERVER_URL,
     val apiToken: String = "",
     val biometricEnabled: Boolean = false,
-    val currentVersionCode: Int = 2,
-    val currentVersionName: String = "1.0.1",
+    val currentVersionCode: Int = 3,
+    val currentVersionName: String = "1.0.2",
+    val lastSyncedLabel: String = "",
     val isLoading: Boolean = false,
     val isScanning: Boolean = false,
     val isTestingAi: Boolean = false,
@@ -116,10 +117,12 @@ class GuardViewModel(app: Application) : AndroidViewModel(app) {
                 val ov = ovDef.await()
                 val upd = updDef.await()
                 val hasNewer = upd != null && upd.available && upd.versionCode > _state.value.currentVersionCode
+                val nowStr = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
 
                 _state.update {
                     it.copy(
                         isLoading = false,
+                        lastSyncedLabel = "Sync $nowStr",
                         overview = ov,
                         events = evDef.await(),
                         actions = actDef.await(),
